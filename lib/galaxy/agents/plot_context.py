@@ -357,17 +357,35 @@ def summarize_table(
     return summary
 
 
+def _find_result_columns(names: list[str]) -> tuple[Optional[int], Optional[int]]:
+    """Return the positions of the p-value and fold change columns."""
+    normalized = [re.sub(r"[^a-z0-9]", "", name.lower()) for name in names]
+    p_index = next((i for pattern in P_VALUE_COLUMNS for i, name in enumerate(normalized) if pattern.match(name)), None)
+    fold_index = next((i for i, name in enumerate(normalized) if FOLD_CHANGE_COLUMN.match(name)), None)
+    return p_index, fold_index
+
+
 def _count_significant(names: list[str], rows: list[list[str]], parameters: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Count rows passing significance cutoffs in differential analysis results.
 
     "How many genes are significant" is what readers ask first and what models guess worst.
     Uses common cutoffs plus those set on the tool that drew the plot.
     """
-    normalized = [re.sub(r"[^a-z0-9]", "", name.lower()) for name in names]
-    p_index = next((i for pattern in P_VALUE_COLUMNS for i, name in enumerate(normalized) if pattern.match(name)), None)
+    p_index, fold_index = _find_result_columns(names)
+    if p_index is None:
+        # Joining tables puts the name of the source table in front, as in "DESeq2 result_P-adj".
+        prefixes, suffixes = zip(*(name.rpartition("_")[::2] for name in names)) if names else ((), ())
+        sources: dict[str, tuple[Optional[int], Optional[int]]] = {}
+        for prefix in dict.fromkeys(prefixes):
+            found = _find_result_columns([s if p == prefix else "" for p, s in zip(prefixes, suffixes)])
+            if prefix and found[0] is not None:
+                sources[prefix] = found
+        # With several joined results there is no telling which one was plotted.
+        if len(sources) != 1:
+            return None
+        ((p_index, fold_index),) = sources.values()
     if p_index is None:
         return None
-    fold_index = next((i for i, name in enumerate(normalized) if FOLD_CHANGE_COLUMN.match(name)), None)
 
     points = []
     for row in rows:

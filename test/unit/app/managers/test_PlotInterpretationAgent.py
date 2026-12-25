@@ -439,6 +439,18 @@ def test_significance_counts(write):
     ]
 
 
+def test_significance_in_joined_tables(write):
+    joined = write(
+        b"KEY\tDESeq2 result on data 1_log2(FC)\tDESeq2 result on data 1_P-value\tDESeq2 result on data 1_P-adj\tnames_SYMBOL\n"
+        b"a\t2\t0.001\t0.005\tTP53\nb\t-2\t0.001\t0.04\tMYC\n"
+    )
+    significance = _significance(joined)
+    assert significance["p_value_column"] == "DESeq2 result on data 1_P-adj"
+    assert {"p_below": 0.05, "fold_change_beyond": 1.0, "up": 1, "down": 1} in significance["counts"]
+    # Two joined results: the plot could show either
+    assert _significance(write(b"KEY\tA_logFC\tA_FDR\tB_logFC\tB_FDR\na\t2\t0.01\t1\t0.2\n")) is None
+
+
 def test_significance_ignores_unrelated_parameters(write):
     path = write(b"gene\tlogFC\tFDR\na\t2\t0.001\nb\t-2\t0.2\n")
     default = _significance(path)

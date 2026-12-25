@@ -201,8 +201,30 @@ Galaxy registers the following agent types:
 | `orchestrator`        | Coordinates multi-step workflow tasks                            |
 | `tool_recommendation` | Recommends tools from the toolbox for a given task               |
 | `page_assistant`      | Assists with Galaxy page editing                                 |
+| `plot_interpretation` | Explains plots created by Galaxy tools                           |
 
 All registered agents are enabled when the AI system is active.
+
+### Plot interpretation
+
+`plot_interpretation` needs a model that accepts images. It is available through the API at
+`POST /api/ai/agents/plot-interpretation` and supports PNG, JPEG, GIF and WebP datasets.
+
+```{warning}
+When a user requests an interpretation, Galaxy sends the plot, the parameters of the tool that created it,
+and statistics and sample rows from its tabular inputs to the configured AI provider. Users can only send
+data they have access to. On servers that hold sensitive data, use a self-hosted model or disable the agent.
+```
+
+```yaml
+galaxy:
+    inference_services:
+        plot_interpretation:
+            enabled: false
+```
+
+Unlike the other agents, it sends `temperature` only if you set it in the `plot_interpretation` block, because
+some vision models reject that setting.
 
 ## Prerequisites and Dependencies
 

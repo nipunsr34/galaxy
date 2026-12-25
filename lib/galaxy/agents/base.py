@@ -54,6 +54,7 @@ from pydantic_ai.messages import (
     ModelResponse,
     SystemPromptPart,
     TextPart,
+    UserContent,
     UserPromptPart,
 )
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -305,6 +306,7 @@ class AgentType:
     HISTORY = "history"
     GTN_TRAINING = "gtn_training"
     PAGE_ASSISTANT = "page_assistant"
+    PLOT_INTERPRETATION = "plot_interpretation"
     WORKFLOW_REPORT = "workflow_report"
 
 
@@ -495,7 +497,7 @@ class BaseGalaxyAgent(ABC):
 
     async def _run_with_retry(
         self,
-        prompt: str,
+        prompt: Union[str, Sequence[UserContent]],
         max_retries: int = 3,
         base_delay: float = 1.0,
         message_history: Optional[list[ModelMessage]] = None,
@@ -503,10 +505,7 @@ class BaseGalaxyAgent(ABC):
         """Run the agent with exponential backoff for retryable errors."""
         last_exception = None
 
-        model_settings: ModelSettings = {
-            "temperature": self._get_temperature(),
-            "max_tokens": self._get_max_tokens(),
-        }
+        model_settings = self._get_model_settings()
 
         for attempt in range(max_retries + 1):
             try:
@@ -879,6 +878,12 @@ class BaseGalaxyAgent(ABC):
 
     def _get_temperature(self) -> float:
         return self._get_agent_config("temperature", 0.7)
+
+    def _get_model_settings(self) -> ModelSettings:
+        return {
+            "temperature": self._get_temperature(),
+            "max_tokens": self._get_max_tokens(),
+        }
 
     def _get_max_tokens(self) -> int:
         return self._get_agent_config("max_tokens", self.DEFAULT_MAX_TOKENS)

@@ -11,7 +11,10 @@ from typing import (
 import anyio
 from fastapi import Body
 
-from galaxy.exceptions import ConfigurationError
+from galaxy.exceptions import (
+    ConfigDoesNotAllowException,
+    ConfigurationError,
+)
 from galaxy.managers.agents import AgentService
 from galaxy.managers.chat import ChatManager
 from galaxy.managers.context import ProvidesUserContext
@@ -23,6 +26,7 @@ from galaxy.schema.agents import (
     AgentQueryResponse,
     AgentResponse,
     AvailableAgent,
+    PlotInterpretationRequest,
 )
 from galaxy.schema.fields import DecodedDatabaseIdField
 from galaxy.webapps.galaxy.api import (
@@ -218,6 +222,29 @@ class AgentAPI:
             log.exception(f"Error in custom tool creation: {e}")
             raise ConfigurationError(f"Custom tool creation failed: {str(e)}")
 
+    @router.post("/api/ai/agents/plot-interpretation", unstable=True, dependencies=[LongRequest])
+    async def interpret_plot(
+        self,
+        request: PlotInterpretationRequest,
+        trans: ProvidesUserContext = DependsOnTrans,
+        user: User = DependsOnUser,
+    ) -> AgentResponse:
+        """Explain a plot produced by a Galaxy tool.
+
+        Sends the image, the parameters of the tool that created it and a summary of its
+        tabular inputs to the configured AI provider.
+        """
+        # execute_agent would hand the request to the router, which can't see the plot.
+        if "plot_interpretation" not in self.agent_service.list_agents():
+            raise ConfigDoesNotAllowException("Plot interpretation is not enabled on this Galaxy server.")
+        return await self.agent_service.execute_agent(
+            agent_type="plot_interpretation",
+            query=request.query or "",
+            trans=trans,
+            user=user,
+            context={"dataset_id": request.dataset_id},
+        )
+
     def _get_agent_specialties(self, agent_type: str) -> list:
         """Get specialties for an agent type."""
         specialties_map = {
@@ -234,6 +261,7 @@ class AgentAPI:
                 "Parameter configuration",
             ],
             "history": ["History summaries", "Analysis interpretation", "Next-step guidance"],
+            "plot_interpretation": ["Plot explanation", "Quality concerns", "Limits of a result"],
             "tool_recommendation": ["Tool discovery", "Available tools", "Workflow suggestions"],
         }
         return specialties_map.get(agent_type, [])

@@ -14,6 +14,8 @@ from pydantic import (
     model_validator,
 )
 
+from galaxy.schema.fields import DecodedDatabaseIdField
+
 
 class ConfidenceLevel(str, Enum):
     """Confidence levels for agent responses."""
@@ -149,6 +151,13 @@ class ErrorAnalysisResponse(BaseModel):
     confidence: ConfidenceLevel = Field(description="Confidence in the analysis")
     related_documentation: list[str] = Field(default_factory=list, description="Relevant documentation links")
     requires_admin: bool = Field(default=False, description="Whether admin intervention is needed")
+
+
+class PlotInterpretationRequest(BaseModel):
+    """Request to explain a plot."""
+
+    dataset_id: DecodedDatabaseIdField = Field(description="Plot image dataset to interpret")
+    query: Optional[str] = Field(default=None, description="Specific question about the plot")
 
 
 class DatasetAnalysisRequest(BaseModel):

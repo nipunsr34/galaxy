@@ -15,6 +15,7 @@ from .gtn_training import GTNTrainingAgent
 from .history import HistoryAgent
 from .orchestrator import WorkflowOrchestratorAgent
 from .page_assistant import PageAssistantAgent
+from .plot_interpretation import PlotInterpretationAgent
 from .registry import (
     AgentRegistry,
     build_default_registry,
@@ -33,6 +34,7 @@ __all__ = [
     "ErrorAnalysisAgent",
     "CustomToolAgent",
     "PageAssistantAgent",
+    "PlotInterpretationAgent",
     "WorkflowOrchestratorAgent",
     "ToolRecommendationAgent",
     "HistoryAgent",

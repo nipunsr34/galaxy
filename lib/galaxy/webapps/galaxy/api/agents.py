@@ -242,7 +242,11 @@ class AgentAPI:
             query=request.query or "",
             trans=trans,
             user=user,
-            context={"dataset_id": request.dataset_id},
+            context={
+                "dataset_id": request.dataset_id,
+                "language": request.language.value,
+                "previous": [question.model_dump() for question in request.previous],
+            },
         )
 
     def _get_agent_specialties(self, agent_type: str) -> list:

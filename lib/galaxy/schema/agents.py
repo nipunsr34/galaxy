@@ -153,11 +153,42 @@ class ErrorAnalysisResponse(BaseModel):
     requires_admin: bool = Field(default=False, description="Whether admin intervention is needed")
 
 
+class PlotInterpretationLanguage(str, Enum):
+    """Languages a plot can be explained in."""
+
+    ENGLISH = "English"
+    ASSAMESE = "Assamese"
+    BENGALI = "Bengali"
+    GUJARATI = "Gujarati"
+    HINDI = "Hindi"
+    KANNADA = "Kannada"
+    MALAYALAM = "Malayalam"
+    MARATHI = "Marathi"
+    ODIA = "Odia"
+    PUNJABI = "Punjabi"
+    TAMIL = "Tamil"
+    TELUGU = "Telugu"
+    URDU = "Urdu"
+
+
+class PlotQuestion(BaseModel):
+    """An earlier question about a plot and the answer it got."""
+
+    query: str = Field(max_length=2000, description="The question that was asked")
+    answer: str = Field(max_length=10000, description="The answer that was given")
+
+
 class PlotInterpretationRequest(BaseModel):
     """Request to explain a plot."""
 
     dataset_id: DecodedDatabaseIdField = Field(description="Plot image dataset to interpret")
     query: Optional[str] = Field(default=None, description="Specific question about the plot")
+    language: PlotInterpretationLanguage = Field(
+        default=PlotInterpretationLanguage.ENGLISH, description="Language to write the explanation in"
+    )
+    previous: list[PlotQuestion] = Field(
+        default_factory=list, max_length=20, description="Earlier questions and answers, for follow-up questions"
+    )
 
 
 class DatasetAnalysisRequest(BaseModel):

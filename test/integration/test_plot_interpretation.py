@@ -138,6 +138,26 @@ class TestPlotInterpretation(IntegrationTestCase):
         assert prefix == "data:image/png;base64"
         assert Image.open(io.BytesIO(base64.b64decode(encoded))).size == (40, 30)
 
+    def test_interprets_pdf_in_another_language(self):
+        with self.dataset_populator.test_history() as history_id:
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as fh:
+                Image.new("RGB", (400, 200), "white").save(fh, format="PDF")
+                fh.flush()
+                with open(fh.name, "rb") as content:
+                    # The test server has no pdf datatype. The agent goes by content, not datatype.
+                    pdf = self.dataset_populator.new_dataset(history_id, content=content, file_type="png", wait=True)
+            previous = [{"query": "Explain this plot.", "answer": "An earlier answer."}]
+            response = self._interpret(pdf["id"], query="Why?", language="Hindi", previous=previous)
+            self._assert_status_code_is_ok(response)
+            self._assert_status_code_is(self._interpret(pdf["id"], language="Klingon"), 400)
+
+        (request,) = SimulatedProvider.requests
+        text, image = request["messages"][-1]["content"]
+        assert "Write every text field in Hindi." in text["text"]
+        assert "An earlier answer." in text["text"]
+        encoded = image["image_url"]["url"].split(",", 1)[1]
+        assert Image.open(io.BytesIO(base64.b64decode(encoded))).size == (1600, 800)
+
     def test_rejects_unsupported_and_inaccessible_datasets(self):
         with self.dataset_populator.test_history() as history_id:
             text = self.dataset_populator.new_dataset(history_id, content="not a plot", wait=True)

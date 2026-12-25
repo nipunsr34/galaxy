@@ -208,7 +208,10 @@ All registered agents are enabled when the AI system is active.
 ### Plot interpretation
 
 `plot_interpretation` needs a model that accepts images. It is available through the API at
-`POST /api/ai/agents/plot-interpretation` and supports PNG, JPEG, GIF and WebP datasets.
+`POST /api/ai/agents/plot-interpretation` and through **Explain this plot** in the preview of a
+dataset, where users can also ask follow-up questions and choose among 13 languages. It supports PNG, JPEG, GIF and
+WebP. PDF plots additionally need the optional `pypdfium2` package, which
+Galaxy installs automatically when `inference_services` is set. Only the first page of a PDF is interpreted.
 
 ```{warning}
 When a user requests an interpretation, Galaxy sends the plot, the parameters of the tool that created it,

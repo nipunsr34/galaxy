@@ -316,6 +316,9 @@ class ConditionalDependencies:
     def check_openai(self):
         return self.config.get("openai_api_key", None) is not None
 
+    def check_pypdfium2(self):
+        return bool(self.config.get("inference_services"))
+
     def check_pydantic_ai(self):
         return (
             self.config.get("ai_api_key", None) is not None or self.config.get("inference_services", None) is not None

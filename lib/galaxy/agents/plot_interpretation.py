@@ -39,6 +39,7 @@ from .plot_context import (
 log = logging.getLogger(__name__)
 
 DEFAULT_QUERY = "Explain this plot."
+MAX_PREVIOUS_ANSWERS = 5
 
 
 class PlotFinding(BaseModel):
@@ -51,6 +52,8 @@ class PlotFinding(BaseModel):
 class PlotInterpretation(BaseModel):
     """Structured explanation of a plot."""
 
+    # Direct answer to the user's question. Empty when they only asked for an explanation.
+    answer: str = ""
     plot_type: str
     summary: str
     findings: list[PlotFinding]
@@ -93,6 +96,9 @@ class PlotInterpretationAgent(BaseGalaxyAgent):
     async def process(self, query: str, context: Optional[dict[str, Any]] = None) -> AgentResponse:
         """Interpret the plot in ``context["dataset_id"]`` (a decoded id).
 
+        ``context`` may also hold ``language``, a language name, and ``previous``, a list of
+        earlier questions and answers about this plot as ``{"query": ..., "answer": ...}``.
+
         Raises a MessageException if the dataset is missing, not accessible or not a supported image.
         """
         query = (query or "").strip() or DEFAULT_QUERY
@@ -100,7 +106,8 @@ class PlotInterpretationAgent(BaseGalaxyAgent):
         if validation_error:
             return self._validation_error_response(validation_error)
 
-        dataset_id = (context or {}).get("dataset_id")
+        context = context or {}
+        dataset_id = context.get("dataset_id")
         if not isinstance(dataset_id, int):
             raise RequestParameterMissingException("Select a plot to interpret.")
 
@@ -109,7 +116,7 @@ class PlotInterpretationAgent(BaseGalaxyAgent):
         )
         try:
             result = await self._run_with_retry(
-                [self._build_prompt(query, plot), BinaryContent(data=plot.image, media_type=plot.media_type)]
+                [self._build_prompt(query, plot, context), BinaryContent(data=plot.image, media_type=plot.media_type)]
             )
         except (AgentRunError, OSError, ValueError) as e:
             log.warning(f"Plot interpretation failed: {e}")
@@ -129,20 +136,25 @@ class PlotInterpretationAgent(BaseGalaxyAgent):
                     for table in plot.tables
                 ],
                 "unavailable_inputs": plot.unavailable_inputs,
+                "pages": plot.pages,
             },
         )
 
     @staticmethod
-    def _build_prompt(query: str, plot: PlotContext) -> str:
+    def _build_prompt(query: str, plot: PlotContext, context: dict[str, Any]) -> str:
         details = {
             "plot_name": plot.name,
             "tool": plot.tool,
             "tables": plot.tables,
             "unavailable_inputs": plot.unavailable_inputs,
         }
-        # Escaping "<" keeps dataset content from closing the tag it is wrapped in.
-        details_json = json.dumps(details, default=str, ensure_ascii=False).replace("<", "\\u003c")
-        return f"{query}\n\n<plot_details>\n{details_json}\n</plot_details>"
+        parts = [query]
+        if language := context.get("language"):
+            parts.append(f"Write every text field in {language}.")
+        if previous := context.get("previous"):
+            parts.append(_tagged_json("previous_answers", previous[-MAX_PREVIOUS_ANSWERS:]))
+        parts.append(_tagged_json("plot_details", details))
+        return "\n\n".join(parts)
 
     @staticmethod
     def _ground(interpretation: PlotInterpretation, plot: PlotContext) -> PlotInterpretation:
@@ -159,7 +171,8 @@ class PlotInterpretationAgent(BaseGalaxyAgent):
     @staticmethod
     def _format_interpretation(interpretation: PlotInterpretation, plot: PlotContext) -> str:
         basis_labels = {"image": "read from the plot", "table": "from the data", "both": "plot and data"}
-        parts = [f"**{interpretation.plot_type}**", interpretation.summary]
+        parts = [interpretation.answer] if interpretation.answer else []
+        parts += [f"**{interpretation.plot_type}**", interpretation.summary]
         if interpretation.findings:
             findings = [f"- {f.statement} _({basis_labels[f.basis]})_" for f in interpretation.findings]
             parts.append("\n".join(["**Key findings**", "", *findings]))
@@ -175,8 +188,16 @@ class PlotInterpretationAgent(BaseGalaxyAgent):
             parts.append("_The data behind this plot was not available, so all values are estimates from the image._")
         elif not all(table["complete"] for table in plot.tables):
             parts.append("_The data behind this plot is large, so statistics cover only its first rows._")
+        if plot.pages > 1:
+            parts.append(f"_Only the first of {plot.pages} pages was interpreted._")
         parts.append("_AI-generated. Check important findings against your data._")
         return "\n\n".join(parts)
 
     def _get_fallback_content(self) -> str:
         return "The plot could not be interpreted. The configured AI model may not support images."
+
+
+def _tagged_json(tag: str, value: Any) -> str:
+    # Escaping "<" keeps dataset content from closing the tag it is wrapped in.
+    content = json.dumps(value, default=str, ensure_ascii=False).replace("<", "\\u003c")
+    return f"<{tag}>\n{content}\n</{tag}>"

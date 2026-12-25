@@ -961,7 +961,7 @@ class SimpleGalaxyAgent(BaseGalaxyAgent):
         return Agent(
             self._get_model(),
             deps_type=GalaxyAgentDependencies,
-            system_prompt=self.get_system_prompt(),
+            instructions=self.get_system_prompt(),
             retries=self._get_retries(),
         )
 

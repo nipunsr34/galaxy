@@ -68,7 +68,7 @@ class QueryRouterAgent(BaseGalaxyAgent):
             return Agent(
                 self._get_model(),
                 deps_type=GalaxyAgentDependencies,
-                system_prompt=self._get_simple_system_prompt(),
+                instructions=self._get_simple_system_prompt(),
                 retries=self._get_retries(),
             )
 
@@ -95,7 +95,7 @@ class QueryRouterAgent(BaseGalaxyAgent):
                 clarification_output,
                 str,  # Default: answer directly
             ],
-            system_prompt=self.get_system_prompt(),
+            instructions=self.get_system_prompt(),
             retries=self._get_retries(),
         )
 

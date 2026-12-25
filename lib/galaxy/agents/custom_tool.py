@@ -268,7 +268,7 @@ class CustomToolAgent(BaseGalaxyAgent):
             self._get_model(),
             deps_type=GalaxyAgentDependencies,
             output_type=UserToolSourceAuthoringView,
-            system_prompt=self.get_system_prompt(),
+            instructions=self.get_system_prompt(),
             retries=self._get_retries(default=0),
         )
 

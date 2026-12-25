@@ -673,6 +673,26 @@ class TestAgentUnitMocked:
             assert any("color deconvolution" in content for content in contents)
 
     @pytest.mark.asyncio
+    async def test_router_keeps_instructions_on_followup(self):
+        """pydantic-ai leaves out ``system_prompt`` once there is a message history, so the
+        router's rules have to be passed as ``instructions`` to reach the model every turn."""
+        router = QueryRouterAgent(self.deps)
+        history: list[ModelMessage] = [
+            ModelRequest(parts=[UserPromptPart(content="What is N50?")]),
+            ModelResponse(parts=[TextPart(content="A measure of read length.")]),
+        ]
+        received = []
+
+        def answer(messages, info):
+            received.append(info.instructions)
+            return ModelResponse(parts=[TextPart(content="Yes.")])
+
+        with router.agent.override(model=FunctionModel(answer)):
+            await router.process("Is higher better?", context={"conversation_history": history})
+
+        assert received == [router.get_system_prompt().strip()]
+
+    @pytest.mark.asyncio
     async def test_router_followup_history_capped_to_last_turn(self):
         """Across a deeper conversation the router forwards only the most recent turn
         (ROUTING_HISTORY_TURNS) -- both its messages, not the older turns -- enough to resolve

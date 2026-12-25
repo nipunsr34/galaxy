@@ -103,7 +103,7 @@ class GTNTrainingAgent(BaseGalaxyAgent):
             return Agent(
                 self._get_model(),
                 deps_type=GalaxyAgentDependencies,
-                system_prompt=self._get_simple_system_prompt(),
+                instructions=self._get_simple_system_prompt(),
                 retries=self._get_retries(),
             )
 
@@ -111,7 +111,7 @@ class GTNTrainingAgent(BaseGalaxyAgent):
             self._get_model(),
             deps_type=GalaxyAgentDependencies,
             output_type=GTNSearchResponse,
-            system_prompt=self.get_system_prompt(),
+            instructions=self.get_system_prompt(),
             # gpt-oss occasionally emits prose instead of a valid GTNSearchResponse;
             # the pydantic-ai default of 1 output retry turns that into a hard error.
             # Configurable via inference_services, defaulting to 3 so an occasional

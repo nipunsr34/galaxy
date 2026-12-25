@@ -6,7 +6,7 @@ import { setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import VueRouter from "vue-router";
 
-import { useServerMock } from "@/api/client/__mocks__";
+import { HttpResponse, useServerMock } from "@/api/client/__mocks__";
 import { testDatatypesMapper } from "@/components/Datatypes/test_fixtures";
 import { useDatasetStore } from "@/stores/datasetStore";
 
@@ -29,6 +29,12 @@ vi.mock("@/stores/datatypeVisualizationsStore", () => ({
         }),
     })),
 }));
+
+// The server offers every agent a dataset asks about
+vi.mock("@/composables/availableAgents", async () => {
+    const { computed } = await import("vue");
+    return { useAgentAvailable: (_agentType, needed) => ({ isAvailable: computed(needed) }) };
+});
 
 const DATASET_ID = "dataset_id";
 const localVue = getLocalVue();
@@ -430,6 +436,34 @@ describe("DatasetView", () => {
             expect(visualizeUrl).toBe(`/datasets/${DATASET_ID}/visualize`);
             expect(editUrl).toBe(`/datasets/${DATASET_ID}/edit`);
             expect(errorUrl).toBe(`/datasets/${DATASET_ID}/error`);
+        });
+    });
+
+    describe("Plot explanation", () => {
+        const OPEN = "[data-description='open plot explanation']";
+        const PANEL = "[data-description='plot interpretation panel']";
+
+        beforeEach(() => {
+            server.use(
+                http.untyped.get("/api/datatypes/pdf", () =>
+                    HttpResponse.json({ id: "pdf", display_behavior: "inline" }),
+                ),
+            );
+        });
+
+        it("opens beside finished plots", async () => {
+            const wrapper = await mountDatasetView("preview", { dataset: { ...mockDataset, file_ext: "pdf" } });
+            expect(wrapper.find(PANEL).exists()).toBe(false);
+            await wrapper.find(OPEN).trigger("click");
+            expect(wrapper.find(PANEL).exists()).toBe(true);
+            expect(wrapper.find(OPEN).exists()).toBe(false);
+        });
+
+        it("is not offered for other or unfinished datasets", async () => {
+            let wrapper = await mountDatasetView("preview");
+            expect(wrapper.find(OPEN).exists()).toBe(false);
+            wrapper = await mountDatasetView("preview", { dataset: { ...runningDataset, file_ext: "pdf" } });
+            expect(wrapper.find(OPEN).exists()).toBe(false);
         });
     });
 

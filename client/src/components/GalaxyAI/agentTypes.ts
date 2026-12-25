@@ -2,6 +2,7 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
     faBook,
     faBug,
+    faChartBar,
     faFileContract,
     faGraduationCap,
     faHistory,
@@ -39,6 +40,7 @@ export const agentTypes: AgentType[] = [
     { value: "history", label: "History", icon: faHistory, description: "Summarize your analysis" },
     { value: "workflow_report", label: "Workflow Report", icon: faFileContract, description: "Workflow run reports" },
     { value: "gtn_training", label: "GTN Training", icon: faGraduationCap, description: "Find tutorials" },
+    { value: "plot_interpretation", label: "Plot Interpretation", icon: faChartBar, description: "Explain plots" },
     { value: "clarification", label: "Clarification", icon: faQuestionCircle, description: "Needs more info" },
     {
         value: "page_assistant",

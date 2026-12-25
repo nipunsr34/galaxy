@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { faBug, faChartBar, faEye, faFileAlt, faInfoCircle, faPen } from "@fortawesome/free-solid-svg-icons";
+import { faBug, faChartBar, faEye, faFileAlt, faInfoCircle, faMagic, faPen } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import { BLink, BNav, BNavItem } from "bootstrap-vue";
 import { computed, ref, watch } from "vue";
 
+import { useAgentAvailable } from "@/composables/availableAgents";
 import { usePersistentToggle } from "@/composables/persistentToggle";
 import { useDatasetStore } from "@/stores/datasetStore";
 import { useDatatypesMapperStore } from "@/stores/datatypesMapperStore";
@@ -12,11 +13,15 @@ import STATES from "@/utils/datasetStates";
 import { withPrefix } from "@/utils/redirect";
 import { bytesToString } from "@/utils/utils";
 
+import { INTERPRETABLE_FORMATS } from "./PlotInterpretation/types";
+
 import DatasetError from "../DatasetInformation/DatasetError.vue";
 import LoadingSpan from "../LoadingSpan.vue";
 import DatasetAsImage from "./DatasetAsImage/DatasetAsImage.vue";
 import DatasetDisplay from "./DatasetDisplay.vue";
 import DatasetState from "./DatasetState.vue";
+import PlotInterpretationPanel from "./PlotInterpretation/PlotInterpretationPanel.vue";
+import GButton from "@/components/BaseComponents/GButton.vue";
 import Heading from "@/components/Common/Heading.vue";
 import DatasetAttributes from "@/components/DatasetInformation/DatasetAttributes.vue";
 import DatasetDetails from "@/components/DatasetInformation/DatasetDetails.vue";
@@ -94,6 +99,13 @@ const preferredVisualization = computed(
 // Match dataset state
 const showError = computed(() => dataset.value && STATES.ERROR === dataset.value.state);
 const showOk = computed(() => dataset.value && STATES.OK_STATES.includes(dataset.value.state));
+
+// AI explanation of plots
+const isInterpretable = computed(
+    () => !props.displayOnly && Boolean(showOk.value) && INTERPRETABLE_FORMATS.includes(dataset.value?.file_ext ?? ""),
+);
+const { isAvailable: canExplainPlot } = useAgentAvailable("plot_interpretation", () => isInterpretable.value);
+const explainPanelOpen = ref(false);
 
 // Watch for changes to the dataset to fetch datatype info
 watch(
@@ -218,30 +230,54 @@ watch(
                 <FontAwesomeIcon :icon="faBug" class="mr-1" /> Error
             </BNavItem>
         </BNav>
-        <div v-if="tab === 'preview'" class="tab-content-panel">
-            <VisualizationDisplay
-                v-if="preferredVisualization"
-                :dataset-id="datasetId"
-                :visualization="preferredVisualization"
-                @load="iframeLoading = false" />
-            <div v-else-if="isAutoDownloadType && !isPdfDataset" class="auto-download-message p-4">
-                <div class="alert alert-info">
-                    <h4>Download Required</h4>
-                    <p>This file type ({{ dataset.file_ext }}) will download automatically when accessed directly.</p>
-                    <p>
-                        File size: <strong>{{ bytesToString(dataset.file_size || 0) }}</strong>
-                    </p>
-                    <a :href="downloadUrl" class="btn btn-primary mt-2" download>
-                        <FontAwesomeIcon :icon="faFileAlt" class="mr-1" /> Download File
-                    </a>
+        <div v-if="tab === 'preview'" class="preview-with-explanation">
+            <div class="tab-content-panel preview-content">
+                <div v-if="canExplainPlot && !explainPanelOpen" class="px-3 pt-2">
+                    <GButton
+                        color="blue"
+                        outline
+                        size="small"
+                        data-description="open plot explanation"
+                        @click="explainPanelOpen = true">
+                        <FontAwesomeIcon :icon="faMagic" /> Explain this plot
+                    </GButton>
                 </div>
+                <VisualizationDisplay
+                    v-if="preferredVisualization"
+                    :dataset-id="datasetId"
+                    :visualization="preferredVisualization"
+                    @load="iframeLoading = false" />
+                <div v-else-if="isAutoDownloadType && !isPdfDataset" class="auto-download-message p-4">
+                    <div class="alert alert-info">
+                        <h4>Download Required</h4>
+                        <p>
+                            This file type ({{ dataset.file_ext }}) will download automatically when accessed directly.
+                        </p>
+                        <p>
+                            File size: <strong>{{ bytesToString(dataset.file_size || 0) }}</strong>
+                        </p>
+                        <a :href="downloadUrl" class="btn btn-primary mt-2" download>
+                            <FontAwesomeIcon :icon="faFileAlt" class="mr-1" /> Download File
+                        </a>
+                    </div>
+                </div>
+                <DatasetAsImage
+                    v-else-if="isImageDataset && !isPdfDataset"
+                    :history-dataset-id="datasetId"
+                    :allow-size-toggle="true"
+                    class="p-3" />
+                <DatasetDisplay
+                    v-else
+                    :dataset-id="datasetId"
+                    :is-binary="isBinaryDataset"
+                    @load="iframeLoading = false" />
             </div>
-            <DatasetAsImage
-                v-else-if="isImageDataset && !isPdfDataset"
-                :history-dataset-id="datasetId"
-                :allow-size-toggle="true"
-                class="p-3" />
-            <DatasetDisplay v-else :dataset-id="datasetId" :is-binary="isBinaryDataset" @load="iframeLoading = false" />
+            <PlotInterpretationPanel
+                v-if="canExplainPlot && explainPanelOpen"
+                :key="datasetId"
+                class="explanation-panel"
+                :dataset-id="datasetId"
+                @close="explainPanelOpen = false" />
         </div>
         <div v-else-if="tab === 'raw'" class="tab-content-panel">
             <div v-if="isAutoDownloadType && !isPdfDataset" class="auto-download-message p-4">
@@ -343,6 +379,37 @@ watch(
     flex-direction: column;
     overflow: auto;
     height: 100%;
+}
+
+.preview-with-explanation {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+}
+
+.preview-content {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.explanation-panel {
+    flex: 0 0 clamp(18rem, 45%, 26rem);
+    height: 100%;
+    border-left: 1px solid var(--color-grey-200);
+}
+
+// Too narrow for both side by side: show the explanation below the plot
+@container (max-width: 38rem) {
+    .preview-content,
+    .explanation-panel {
+        flex: 0 0 100%;
+        height: auto;
+        border-left: none;
+    }
 }
 
 .auto-download-message {

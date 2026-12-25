@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/agents/plot-interpretation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Interpret Plot
+         * @description **Warning**: This API is unstable and may change without notice.
+         */
+        post: operations["interpret_plot_api_ai_agents_plot_interpretation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/agents/query": {
         parameters: {
             query?: never;
@@ -21282,6 +21302,68 @@ export interface components {
          * @enum {string}
          */
         PersonalNotificationCategory: "message" | "new_shared_item" | "storage_operation";
+        /**
+         * PlotInterpretationLanguage
+         * @description Languages a plot can be explained in.
+         * @enum {string}
+         */
+        PlotInterpretationLanguage:
+            | "English"
+            | "Assamese"
+            | "Bengali"
+            | "Gujarati"
+            | "Hindi"
+            | "Kannada"
+            | "Malayalam"
+            | "Marathi"
+            | "Odia"
+            | "Punjabi"
+            | "Tamil"
+            | "Telugu"
+            | "Urdu";
+        /**
+         * PlotInterpretationRequest
+         * @description Request to explain a plot.
+         */
+        PlotInterpretationRequest: {
+            /**
+             * Dataset Id
+             * @description Plot image dataset to interpret
+             * @example 0123456789ABCDEF
+             */
+            dataset_id: string;
+            /**
+             * @description Language to write the explanation in
+             * @default English
+             */
+            language: components["schemas"]["PlotInterpretationLanguage"];
+            /**
+             * Previous
+             * @description Earlier questions and answers, for follow-up questions
+             */
+            previous?: components["schemas"]["PlotQuestion"][];
+            /**
+             * Query
+             * @description Specific question about the plot
+             */
+            query?: string | null;
+        };
+        /**
+         * PlotQuestion
+         * @description An earlier question about a plot and the answer it got.
+         */
+        PlotQuestion: {
+            /**
+             * Answer
+             * @description The answer that was given
+             */
+            answer: string;
+            /**
+             * Query
+             * @description The question that was asked
+             */
+            query: string;
+        };
         /** PluginAspectStatus */
         PluginAspectStatus: {
             /** Message */
@@ -32268,6 +32350,51 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Body_analyze_error_api_ai_agents_error_analysis_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentResponse"];
+                };
+            };
+            /** @description Request Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageExceptionModel"];
+                };
+            };
+            /** @description Server Error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageExceptionModel"];
+                };
+            };
+        };
+    };
+    interpret_plot_api_ai_agents_plot_interpretation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The user ID that will be used to effectively make this API call. Only admins and designated users can make API calls on behalf of other users. */
+                "run-as"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlotInterpretationRequest"];
             };
         };
         responses: {
